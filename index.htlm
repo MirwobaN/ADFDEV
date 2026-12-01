@@ -1,1 +1,548 @@
+# Tabula Rasa Quantum Decision Tree Chat & Simulator
 
+This version starts as a true **blank slate** (`0 words` in vocabulary, initialized in the `|00⟩` ground state). Every word it ever outputs comes strictly from the words you type into it, routed and recombined through the 2-qubit quantum decision tree.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tabula Rasa Quantum Decision Tree</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      margin: 0;
+    }
+    h2 { margin: 0 0 4px; color: #38bdf8; text-align: center; }
+    p { margin: 0 0 12px; color: #94a3b8; font-size: 13px; text-align: center; }
+    .card {
+      width: 100%;
+      max-width: 820px;
+      background: #1e293b;
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      box-sizing: border-box;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .badge {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: monospace;
+    }
+    .reset-btn {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .chat-log {
+      height: 165px;
+      overflow-y: auto;
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .empty-hint {
+      margin: auto;
+      color: #475569;
+      font-style: italic;
+      text-align: center;
+      font-size: 13px;
+    }
+    .msg {
+      padding: 8px 11px;
+      border-radius: 8px;
+      max-width: 85%;
+      line-height: 1.4;
+    }
+    .msg.user { background: #0284c7; color: #fff; align-self: flex-end; }
+    .msg.bot { background: #334155; color: #e2e8f0; align-self: flex-start; }
+    .msg .tag {
+      display: block;
+      font-size: 11px;
+      color: #38bdf8;
+      font-family: monospace;
+      margin-bottom: 2px;
+    }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-form button {
+      background: #0d9488;
+      color: #fff;
+      border: none;
+      padding: 0 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .control-group { display: flex; flex-direction: column; font-size: 13px; }
+    .control-group label { display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .slider { accent-color: #38bdf8; cursor: pointer; width: 100%; }
+    canvas {
+      background: #1e293b;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      width: 100%;
+      max-width: 820px;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <h2>Tabula Rasa Quantum Decision Tree</h2>
+  <p>Starts completely blank—zero pre-programmed words or responses. Your words become its entire vocabulary.</p>
+
+  <div class="card">
+    <div class="status-bar">
+      <span class="badge" id="vocab-badge">Vocabulary: 0 words · Ground State |00⟩</span>
+      <button class="reset-btn" id="reset-btn" type="button">Wipe Memory</button>
+    </div>
+    <div class="chat-log" id="chat-log">
+      <div class="empty-hint" id="empty-hint">
+        Blank slate initialized. No words known yet.<br/>
+        Type your first words below—this AI will only ever speak from what you teach it.
+      </div>
+    </div>
+    <form class="chat-form" id="chat-form">
+      <input type="text" id="chat-input" placeholder="Teach it its very first words..." autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <div class="card controls">
+    <div class="control-group">
+      <label><span>Feature x₀ (Novelty Ratio)</span><span id="val-x0">0.00</span></label>
+      <input class="slider" type="range" id="x0" min="0" max="1" step="0.01" value="0.00" />
+    </div>
+    <div class="control-group">
+      <label><span>Feature x₁ (Sequence Rhythm)</span><span id="val-x1">0.00</span></label>
+      <input class="slider" type="range" id="x1" min="0" max="1" step="0.01" value="0.00" />
+    </div>
+    <div class="control-group">
+      <label><span>Root Threshold θ₀</span><span id="val-t0">0.00</span></label>
+      <input class="slider" type="range" id="t0" min="-3.14" max="3.14" step="0.05" value="0.00" />
+    </div>
+    <div class="control-group">
+      <label><span>Left Threshold θ₁</span><span id="val-t1">0.00</span></label>
+      <input class="slider" type="range" id="t1" min="-3.14" max="3.14" step="0.05" value="0.00" />
+    </div>
+    <div class="control-group">
+      <label><span>Right Threshold θ₂</span><span id="val-t2">0.00</span></label>
+      <input class="slider" type="range" id="t2" min="-3.14" max="3.14" step="0.05" value="0.00" />
+    </div>
+  </div>
+
+  <canvas id="canvas" width="820" height="470"></canvas>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const chatLog = document.getElementById("chat-log");
+    const chatForm = document.getElementById("chat-form");
+    const chatInput = document.getElementById("chat-input");
+    const vocabBadge = document.getElementById("vocab-badge");
+    const resetBtn = document.getElementById("reset-btn");
+
+    const ids = Array.of("x0", "x1", "t0", "t1", "t2");
+    const inputs = {};
+    ids.forEach((id) => {
+      inputs[id] = document.getElementById(id);
+      inputs[id].addEventListener("input", render);
+    });
+
+    // Blank-slate memory: starts completely empty
+    let knownWords = Array.of();
+    let leafMemories = Array.of(Array.of(), Array.of(), Array.of(), Array.of());
+    let bigrams = new Map();
+    let totalMessages = 0;
+
+    function updateBadge() {
+      const stateText = totalMessages === 0 ? "Ground State |00⟩" : `${totalMessages} input(s) absorbed`;
+      vocabBadge.textContent = `Vocabulary: ${knownWords.length} word(s) · ${stateText}`;
+    }
+
+    function applyRy(state, qubit, theta, controlQubit = null, controlVal = 1) {
+      const cos = Math.cos(theta / 2);
+      const sin = Math.sin(theta / 2);
+      const next = Array.from(state);
+      const targetBit = 1 << (1 - qubit);
+      const controlBit = controlQubit !== null ? 1 << (1 - controlQubit) : null;
+
+      for (let i = 0; i < 4; i++) {
+        if (controlBit !== null && ((i & controlBit) !== 0 ? 1 : 0) !== controlVal) continue;
+        if ((i & targetBit) === 0) {
+          const j = i | targetBit;
+          next[i] = cos * state.at(i) - sin * state.at(j);
+          next[j] = sin * state.at(i) + cos * state.at(j);
+        }
+      }
+      return next;
+    }
+
+    function simulate(x0, x1, t0, t1, t2) {
+      let state = Array.of(1, 0, 0, 0);
+      const rootAngle = x0 * Math.PI - t0;
+      const leftAngle = x1 * Math.PI - t1;
+      const rightAngle = x1 * Math.PI - t2;
+
+      state = applyRy(state, 0, rootAngle);
+      const pLeft = state.at(0) ** 2 + state.at(1) ** 2;
+      const pRight = state.at(2) ** 2 + state.at(3) ** 2;
+
+      state = applyRy(state, 1, leftAngle, 0, 0);
+      state = applyRy(state, 1, rightAngle, 0, 1);
+
+      const leafProbs = state.map((a) => a * a);
+      return { rootAngle, leftAngle, rightAngle, pLeft, pRight, leafProbs };
+    }
+
+    function addMessage(text, sender, tag = "") {
+      const hint = document.getElementById("empty-hint");
+      if (hint) hint.remove();
+
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      if (tag) {
+        const span = document.createElement("span");
+        span.className = "tag";
+        span.textContent = tag;
+        div.appendChild(span);
+      }
+      const body = document.createElement("span");
+      body.textContent = text;
+      div.appendChild(body);
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function tokenize(text) {
+      return text.trim().split(/\s+/).filter((w) => w.length > 0);
+    }
+
+    // Compute x0 (how many words are brand new to this AI) and x1 (structural length/rhythm)
+    function extractBlankSlateFeatures(words) {
+      if (words.length === 0) return { x0: 0, x1: 0, newCount: 0 };
+      let newCount = 0;
+      words.forEach((w) => {
+        const lower = w.toLowerCase();
+        if (!knownWords.includes(lower)) newCount++;
+      });
+      const noveltyRatio = newCount / words.length;
+      // Blend novelty with subtle character rhythm so single words still enter superposition
+      let charPhase = 0;
+      words.join(" ").split("").forEach((ch, idx) => {
+        charPhase += ch.charCodeAt(0) * (idx + 1);
+      });
+      const x0 = Math.min(1, Math.max(0, 0.25 + 0.55 * noveltyRatio + ((charPhase % 20) / 100)));
+      const x1 = Math.min(1, Math.max(0, 0.20 + Math.min(0.6, words.length * 0.12) + (((charPhase * 3) % 25) / 100)));
+      return { x0, x1, newCount };
+    }
+
+    function absorbWords(words, leafIndex) {
+      words.forEach((w, idx) => {
+        const lower = w.toLowerCase();
+        if (!knownWords.includes(lower)) {
+          knownWords.push(lower);
+        }
+        leafMemories.at(leafIndex).push(w);
+        if (idx < words.length - 1) {
+          const nextWord = words.at(idx + 1);
+          if (!bigrams.has(lower)) bigrams.set(lower, Array.of());
+          bigrams.get(lower).push(nextWord);
+        }
+      });
+    }
+
+    function measureLeaf(leafProbs) {
+      const r = Math.random();
+      let cumulative = 0;
+      for (let i = 0; i < leafProbs.length; i++) {
+        cumulative += leafProbs.at(i);
+        if (r <= cumulative) return i;
+      }
+      return 3;
+    }
+
+    // Synthesize a reply using ONLY words absorbed from the user's messages
+    function synthesizeTabulaRasaReply(words, leafIndex, prob, isFirstEver) {
+      const states = Array.of("|00⟩ (Leaf 0)", "|01⟩ (Leaf 1)", "|10⟩ (Leaf 2)", "|11⟩ (Leaf 3)");
+      const tag = `Collapsed to ${states.at(leafIndex)} · ${(prob * 100).toFixed(1)}% · Vocab: ${knownWords.length}`;
+
+      if (isFirstEver) {
+        // First ever input: it has zero prior words, so it echoes/recombines only the words you just gave it
+        const firstVariants = Array.of(
+          words.join(" "),
+          words.slice().reverse().join(" "),
+          words.at(0) + (words.length > 1 ? " ... " + words.at(words.length - 1) : ""),
+          words.join(" ") + "?"
+        );
+        return { tag, reply: firstVariants.at(leafIndex) };
+      }
+
+      // Subsequent inputs: generate purely by walking learned word transitions + leaf memory
+      const leafPool = leafMemories.at(leafIndex);
+      const activePool = leafPool.length > 0 ? leafPool : knownWords;
+      const seed = words.at(Math.floor(Math.random() * words.length)).toLowerCase();
+      let current = bigrams.has(seed) ? seed : activePool.at(Math.floor(Math.random() * activePool.length)).toLowerCase();
+
+      const out = Array.of(current);
+      const targetLen = Math.min(7, Math.max(1, words.length + (leafIndex % 3)));
+
+      for (let step = 1; step < targetLen; step++) {
+        const followers = bigrams.get(current);
+        if (followers && followers.length > 0 && Math.random() < 0.7) {
+          const pick = followers.at(Math.floor(Math.random() * followers.length));
+          out.push(pick);
+          current = pick.toLowerCase();
+        } else {
+          const pick = activePool.at(Math.floor(Math.random() * activePool.length));
+          out.push(pick);
+          current = pick.toLowerCase();
+        }
+      }
+      return { tag, reply: out.join(" ") };
+    }
+
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+
+      const words = tokenize(text);
+      if (words.length === 0) return;
+
+      const isFirstEver = totalMessages === 0;
+      addMessage(text, "user");
+      chatInput.value = "";
+
+      const feats = extractBlankSlateFeatures(words);
+      inputs.x0.value = feats.x0.toFixed(2);
+      inputs.x1.value = feats.x1.toFixed(2);
+
+      const sim = render();
+      const chosenLeaf = measureLeaf(sim.leafProbs);
+
+      absorbWords(words, chosenLeaf);
+      totalMessages++;
+      updateBadge();
+
+      const res = synthesizeTabulaRasaReply(words, chosenLeaf, sim.leafProbs.at(chosenLeaf), isFirstEver);
+
+      setTimeout(() => {
+        addMessage(res.reply, "bot", res.tag);
+      }, 200);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      knownWords = Array.of();
+      leafMemories = Array.of(Array.of(), Array.of(), Array.of(), Array.of());
+      bigrams = new Map();
+      totalMessages = 0;
+      inputs.x0.value = "0.00";
+      inputs.x1.value = "0.00";
+      inputs.t0.value = "0.00";
+      inputs.t1.value = "0.00";
+      inputs.t2.value = "0.00";
+      chatLog.innerHTML = '<div class="empty-hint" id="empty-hint">Memory wiped to blank slate. No words known yet.<br/>Type your first words below.</div>';
+      updateBadge();
+      render();
+    });
+
+    function drawCircuit(sim) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("1. Quantum Circuit Representation", 24, 28);
+
+      const y0 = 65, y1 = 115;
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 2;
+
+      Array.of(y0, y1).forEach((y, idx) => {
+        ctx.beginPath();
+        ctx.moveTo(75, y);
+        ctx.lineTo(420, y);
+        ctx.stroke();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText(`q${idx} |0⟩`, 24, y + 4);
+      });
+
+      drawGateBox(125, y0, `Ry(${sim.rootAngle.toFixed(2)})`, "#0284c7");
+      drawControlLine(235, y0, y1, false);
+      drawGateBox(235, y1, `Ry(${sim.leftAngle.toFixed(2)})`, "#0d9488");
+      drawControlLine(345, y0, y1, true);
+      drawGateBox(345, y1, `Ry(${sim.rightAngle.toFixed(2)})`, "#7c3aed");
+    }
+
+    function drawGateBox(x, y, label, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x - 36, y - 16, 72, 32, 6);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "11px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, y + 4);
+      ctx.textAlign = "left";
+    }
+
+    function drawControlLine(x, yCtrl, yTarget, filled) {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, yCtrl);
+      ctx.lineTo(x, yTarget);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(x, yCtrl, 5, 0, Math.PI * 2);
+      ctx.fillStyle = filled ? "#38bdf8" : "#1e293b";
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawLeafBars(leafProbs) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("2. Leaf Measurement Probabilities", 465, 28);
+
+      const labels = Array.of("|00⟩ (Leaf 0)", "|01⟩ (Leaf 1)", "|10⟩ (Leaf 2)", "|11⟩ (Leaf 3)");
+      const colors = Array.of("#64748b", "#38bdf8", "#0d9488", "#7c3aed");
+
+      leafProbs.forEach((p, i) => {
+        const y = 52 + i * 24;
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "12px monospace";
+        ctx.fillText(labels.at(i), 465, y + 11);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(575, y, 175, 14);
+
+        ctx.fillStyle = colors.at(i);
+        ctx.fillRect(575, y, 175 * p, 14);
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText(`${(p * 100).toFixed(1)}%`, 758, y + 11);
+      });
+    }
+
+    function drawTree(sim) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("3. Superposition Decision Tree Flow", 24, 185);
+
+      const root = { x: 410, y: 225, label: "Root (x₀)" };
+      const leftNode = { x: 225, y: 315, label: "Left (x₁ | q₀=0)" };
+      const rightNode = { x: 595, y: 315, label: "Right (x₁ | q₀=1)" };
+      const leaves = Array.of(
+        { x: 130, y: 415, label: "|00⟩", prob: sim.leafProbs.at(0), count: leafMemories.at(0).length, color: "#475569" },
+        { x: 320, y: 415, label: "|01⟩", prob: sim.leafProbs.at(1), count: leafMemories.at(1).length, color: "#0284c7" },
+        { x: 500, y: 415, label: "|10⟩", prob: sim.leafProbs.at(2), count: leafMemories.at(2).length, color: "#0d9488" },
+        { x: 690, y: 415, label: "|11⟩", prob: sim.leafProbs.at(3), count: leafMemories.at(3).length, color: "#7c3aed" }
+      );
+
+      drawEdge(root, leftNode, sim.pLeft, `${(sim.pLeft * 100).toFixed(0)}%`);
+      drawEdge(root, rightNode, sim.pRight, `${(sim.pRight * 100).toFixed(0)}%`);
+      drawEdge(leftNode, leaves.at(0), leaves.at(0).prob, `${(leaves.at(0).prob * 100).toFixed(0)}%`);
+      drawEdge(leftNode, leaves.at(1), leaves.at(1).prob, `${(leaves.at(1).prob * 100).toFixed(0)}%`);
+      drawEdge(rightNode, leaves.at(2), leaves.at(2).prob, `${(leaves.at(2).prob * 100).toFixed(0)}%`);
+      drawEdge(rightNode, leaves.at(3), leaves.at(3).prob, `${(leaves.at(3).prob * 100).toFixed(0)}%`);
+
+      Array.of(root, leftNode, rightNode).forEach((n) => {
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.roundRect(n.x - 58, n.y - 16, 116, 32, 16);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(n.label, n.x, n.y + 4);
+      });
+
+      leaves.forEach((leaf) => {
+        ctx.fillStyle = leaf.color;
+        ctx.beginPath();
+        ctx.roundRect(leaf.x - 46, leaf.y - 18, 92, 36, 8);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(`${leaf.label} (${leaf.count}w)`, leaf.x, leaf.y + 4);
+      });
+      ctx.textAlign = "left";
+    }
+
+    function drawEdge(from, to, prob, text) {
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.18 + prob * 0.82})`;
+      ctx.lineWidth = 1.5 + prob * 9;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      const midX = (from.x + to.x) / 2;
+      const midY = (from.y + to.y) / 2;
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "11px monospace";
+      ctx.fillText(text, midX + 6, midY);
+    }
+
+    function render() {
+      const vals = {};
+      ids.forEach((key) => {
+        vals[key] = parseFloat(inputs[key].value);
+        document.getElementById(`val-${key}`).textContent = vals[key].toFixed(2);
+      });
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const sim = simulate(vals.x0, vals.x1, vals.t0, vals.t1, vals.t2);
+      drawCircuit(sim);
+      drawLeafBars(sim.leafProbs);
+      drawTree(sim);
+      return sim;
+    }
+
+    updateBadge();
+    render();
+  </script>
+</body>
+</html>
+```
